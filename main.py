@@ -2,9 +2,12 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 from PIL import Image, ImageTk
 from watermark_visible import add_visible_watermark
+from watermark_invisible import hide_image_in_image, extract_hidden_image
 import os
 
 selected_image_path = None
+selected_watermark_image_path = None
+
 preview_label = None
 text_entry = None
 metadata_label = None
@@ -17,7 +20,7 @@ def load_image():
     global selected_image_path
 
     file_path = filedialog.askopenfilename(
-        title="Pasirink paveikslėlį",
+        title="Pasirink pagrindinį paveikslėlį",
         filetypes=[("Image files", "*.png *.jpg *.jpeg *.bmp")]
     )
 
@@ -25,6 +28,19 @@ def load_image():
         selected_image_path = file_path
         show_preview(file_path)
         show_metadata(file_path)
+
+
+def load_watermark_image():
+    global selected_watermark_image_path
+
+    file_path = filedialog.askopenfilename(
+        title="Pasirink watermark paveikslėlį",
+        filetypes=[("Image files", "*.png *.jpg *.jpeg *.bmp")]
+    )
+
+    if file_path:
+        selected_watermark_image_path = file_path
+        messagebox.showinfo("Pasirinkta", f"Watermark paveikslėlis:\n{file_path}")
 
 
 def show_preview(image_path):
@@ -87,22 +103,63 @@ def apply_visible_watermark():
             position=position,
             repeat=repeat
         )
-        messagebox.showinfo("Sėkmė", f"Vandens ženklas pridėtas.\nIšsaugota:\n{output_path}")
+        messagebox.showinfo("Sėkmė", f"Matomas vandens ženklas pridėtas.\nIšsaugota:\n{output_path}")
         show_preview(output_path)
         show_metadata(output_path)
     except Exception as e:
-        messagebox.showerror("Klaida", f"Nepavyko uždėti watermark:\n{e}")
+        messagebox.showerror("Klaida", f"Nepavyko uždėti matomo watermark:\n{e}")
+
+
+def apply_invisible_watermark():
+    if not selected_image_path:
+        messagebox.showerror("Klaida", "Pasirink pagrindinį paveikslėlį.")
+        return
+
+    if not selected_watermark_image_path:
+        messagebox.showerror("Klaida", "Pasirink watermark paveikslėlį.")
+        return
+
+    os.makedirs("results", exist_ok=True)
+    output_path = os.path.join("results", "hidden_watermark_output.png")
+
+    try:
+        hide_image_in_image(selected_image_path, selected_watermark_image_path, output_path)
+        messagebox.showinfo("Sėkmė", f"Nematomas watermark įdėtas.\nIšsaugota:\n{output_path}")
+        show_preview(output_path)
+        show_metadata(output_path)
+    except Exception as e:
+        messagebox.showerror("Klaida", f"Nepavyko paslėpti paveikslėlio:\n{e}")
+
+
+def recover_invisible_watermark():
+    if not selected_image_path:
+        messagebox.showerror("Klaida", "Pasirink paveikslėlį, iš kurio atkursi watermark.")
+        return
+
+    os.makedirs("results", exist_ok=True)
+    output_path = os.path.join("results", "recovered_watermark.png")
+
+    try:
+        extract_hidden_image(selected_image_path, output_path)
+        messagebox.showinfo("Sėkmė", f"Paslėptas watermark atkurtas.\nIšsaugota:\n{output_path}")
+        show_preview(output_path)
+        show_metadata(output_path)
+    except Exception as e:
+        messagebox.showerror("Klaida", f"Nepavyko atkurti watermark:\n{e}")
 
 
 root = tk.Tk()
 root.title("Watermarking and Steganography System")
-root.geometry("600x750")
+root.geometry("650x850")
 
 title_label = tk.Label(root, text="Image Watermarking Tool", font=("Arial", 16))
 title_label.pack(pady=10)
 
-load_button = tk.Button(root, text="Pasirinkti paveikslėlį", command=load_image)
+load_button = tk.Button(root, text="Pasirinkti pagrindinį paveikslėlį", command=load_image)
 load_button.pack(pady=10)
+
+watermark_image_button = tk.Button(root, text="Pasirinkti watermark paveikslėlį", command=load_watermark_image)
+watermark_image_button.pack(pady=5)
 
 metadata_label = tk.Label(root, text="Metaduomenys bus rodomi čia", justify="left")
 metadata_label.pack(pady=10)
@@ -143,8 +200,14 @@ repeat_var = tk.IntVar()
 repeat_checkbox = tk.Checkbutton(root, text="Pasikartojantis watermark", variable=repeat_var)
 repeat_checkbox.pack(pady=5)
 
-watermark_button = tk.Button(root, text="Uždėti matomą watermark", command=apply_visible_watermark)
-watermark_button.pack(pady=10)
+visible_button = tk.Button(root, text="Uždėti matomą watermark", command=apply_visible_watermark)
+visible_button.pack(pady=10)
+
+invisible_button = tk.Button(root, text="Paslėpti watermark paveikslėlį", command=apply_invisible_watermark)
+invisible_button.pack(pady=10)
+
+recover_button = tk.Button(root, text="Atkurti paslėptą watermark", command=recover_invisible_watermark)
+recover_button.pack(pady=10)
 
 preview_label = tk.Label(root)
 preview_label.pack(pady=20)
